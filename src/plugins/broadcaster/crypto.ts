@@ -126,12 +126,28 @@ export async function decryptName(value: string, password: string): Promise<stri
     return dec.decode(await decryptBytes(fromBase64(value.slice(NAME_PREFIX.length)), password));
 }
 
+const MIME_EXT: Record<string, string> = {
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/gif": "gif",
+    "image/webp": "webp",
+    "image/avif": "avif",
+    "image/bmp": "bmp",
+    "image/svg+xml": "svg"
+};
+
+function randomName(): string {
+    return Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
+}
+
 // Binary image wire format: magic[7] | mimeLen[u16] | nameLen[u16] | metadata | IV[12] | AES-GCM bytes.
+// The original filename and timestamp are never uploaded: both the uploaded file name and the
+// name stored in the header are random.
 export async function encryptImage(file: File, password: string): Promise<File> {
     if (!file.type.startsWith("image/")) return file;
+    const base = randomName();
     const mime = enc.encode(file.type || "application/octet-stream");
-    const name = enc.encode(file.name);
-    if (mime.length > 65535 || name.length > 65535) throw new Error("Image metadata is too long.");
+    const name = enc.encode(`${base}.${MIME_EXT[file.type] ?? "bin"}`);
     const encrypted = await encryptBytes(new Uint8Array(await file.arrayBuffer()), password);
     const header = new Uint8Array(IMAGE_MAGIC.length + 4 + mime.length + name.length);
     header.set(IMAGE_MAGIC, 0);
@@ -143,7 +159,7 @@ export async function encryptImage(file: File, password: string): Promise<File> 
     const packed = new Uint8Array(header.length + encrypted.length);
     packed.set(header);
     packed.set(encrypted, header.length);
-    return new File([packed], `${file.name}.vcg`, { type: "application/octet-stream", lastModified: file.lastModified });
+    return new File([packed], `${base}.vcg`, { type: "application/octet-stream" });
 }
 
 export async function decryptImage(data: ArrayBuffer, password: string): Promise<{ blob: Blob; name: string; mime: string; }> {
@@ -213,4 +229,3 @@ async function decompressBytes(input: Uint8Array): Promise<Uint8Array> {
 
     return new Uint8Array(await new Response(stream).arrayBuffer());
 }
-

@@ -41,7 +41,8 @@
         "@vap/shiki": "catalog:",
         "@vencord/monaco-editor": "catalog:",
         "fflate": "catalog:",
-        "gifenc": "catalog:"
+        "gifenc": "catalog:",
+        "openpgp": "^6.3.3"
     },
     "devDependencies": {
         "@stylistic/eslint-plugin": "catalog:",
